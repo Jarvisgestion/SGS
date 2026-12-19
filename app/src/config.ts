@@ -37,7 +37,7 @@ export const config = {
    * manual. El catálogo de la base sigue teniendo los 44 tipos de registro: esto
    * solo acota lo que la aplicación ofrece. Vaciar la variable habilita todo.
    */
-  pilotProcedures: (process.env.PILOT_PROCEDURES ?? 'PE-01')
+  pilotProcedures: (process.env.PILOT_PROCEDURES ?? 'PE-01,P02')
     .split(',').map((s) => s.trim()).filter(Boolean),
 };
 

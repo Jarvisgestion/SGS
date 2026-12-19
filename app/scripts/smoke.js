@@ -54,7 +54,10 @@ check(true, 'login de capitán, PD y guardia');
 console.log('\n--- Catálogo ---');
 const cat = await call(capitan, 'GET', '/catalog');
 const tipos = cat.data.procedures.flatMap((p) => p.recordTypes);
-check(cat.data.pilotProcedures?.join(',') === 'PE-01', 'la API declara que el piloto es PE-01');
+// El piloto abarca PE-01 (numeración del catálogo de referencia) y P02 (la de
+// Pesantar, que numera distinto el mismo procedimiento de emergencias). Se
+// comprueba que esté el que le toca a esta empresa, no la lista exacta.
+check(cat.data.pilotProcedures?.includes('PE-01'), 'la API declara que PE-01 está en el piloto');
 check(tipos.length === 7, `el catálogo ofrece solo los 7 registros de PE-01 (${tipos.length})`);
 check(tipos.every((t) => t.fieldCount > 0), 'los 7 registros de PE-01 tienen sus campos cargados');
 
@@ -114,10 +117,15 @@ check(alta.status === 201 && alta.data.status === 'borrador', 'alta del borrador
 const id = alta.data.id;
 
 console.log('\n--- Idempotencia del sync ---');
+// Con señal mala lo normal es que la respuesta se pierda aunque el alta haya
+// entrado. El reenvío tiene que devolver el registro que ya está, no un error:
+// si devolviera error, el capitán lo cargaría de nuevo a mano.
 const reenvio = await call(capitan, 'POST', '/records', {
   recordTypeId: re01d.id, vesselId: vessel.id, clientUuid, data: { descripcion: 'reintento' },
 });
-check(reenvio.status === 409, 'reenviar el mismo client_uuid no duplica el registro (409)');
+check(reenvio.status === 200 && reenvio.data.id === id && reenvio.data.yaExistia === true,
+  'reenviar el mismo client_uuid devuelve el registro ya creado, sin duplicar',
+  JSON.stringify(reenvio.data));
 
 console.log('\n--- Firma ---');
 const pinMal = await call(capitan, 'POST', `/records/${id}/signatures`, {
@@ -255,6 +263,85 @@ check(!!paraImprimir.data.companyName && !!paraImprimir.data.manualRevision
   'el registro trae el encabezado del MGS para poder imprimirlo');
 check(Array.isArray(paraImprimir.data.fieldSchema) && paraImprimir.data.fieldSchema.length > 0,
   'y trae el formulario con el que se completó, no solo los datos');
+
+console.log('\n--- Pesantar: el formulario real ---');
+const capPes = await login('capitan@pesantar.local');
+const pdPes = await login('pd@pesantar.local');
+
+const catPes = await call(capPes, 'GET', '/catalog');
+const tiposPes = catPes.data.procedures.flatMap((p) => p.recordTypes);
+check(tiposPes.length === 1 && tiposPes[0].code === 'P02-21',
+  'Pesantar ve un solo registro, con su propia numeración (P02-21, no RE-01A)',
+  JSON.stringify(tiposPes.map((t) => t.code)));
+check(tiposPes[0].requiresSignedAttachment === true,
+  'el zafarrancho de Pesantar exige el formulario en papel firmado');
+
+const defPes = await call(capPes, 'GET', `/catalog/${tiposPes[0].id}`);
+const esquemaPes = defPes.data.fieldSchema;
+const tipoZafa = esquemaPes.find((f) => f.key === 'tipo_zafarrancho');
+check(tipoZafa?.options?.length === 10 && tipoZafa.options.includes('Derrame de hidrocarburos'),
+  'entran los 9 tipos de zafarrancho del formulario de Pesantar más "Otro"');
+check(esquemaPes.some((f) => f.key === 'libro_foja'),
+  'entra "Libro de Navegación Foja N°", que el formulario de referencia no tenía');
+const tablaPes = esquemaPes.find((f) => f.key === 'asistentes');
+check(tablaPes?.min_print_rows === 14,
+  'la tabla de asistentes se imprime con los 14 renglones del formulario de papel');
+check(tablaPes?.columns?.some((c) => c.key === 'firma' && c.print_only === true),
+  'la columna "Firma" existe solo en el impreso: se firma a mano');
+
+console.log('\n--- Sincronización sin señal ---');
+const vesselsPes = await call(capPes, 'GET', '/vessels');
+const buquePes = vesselsPes.data.vessels[0];
+const uuidPes = crypto.randomUUID();
+const altaPes = await call(capPes, 'POST', '/records', {
+  recordTypeId: tiposPes[0].id, vesselId: buquePes.id, clientUuid: uuidPes,
+  data: { tipo_zafarrancho: 'Incendio', temas_desarrollados: 'Uso de extintores' },
+});
+check(altaPes.status === 201 && altaPes.data.revision === 1,
+  'el buque crea el zafarrancho y arranca en la revisión 1', JSON.stringify(altaPes.data));
+const idPes = altaPes.data.id;
+
+// Edición normal: el dispositivo dice sobre qué revisión editó y coincide.
+const edicionOk = await call(capPes, 'PATCH', `/records/${idPes}`, {
+  baseRevision: 1,
+  data: { tipo_zafarrancho: 'Incendio', temas_desarrollados: 'Uso de extintores y mangueras' },
+});
+check(edicionOk.status === 200 && edicionOk.data.revision === 2,
+  'una edición al día se aplica y la revisión avanza', JSON.stringify(edicionOk.data));
+
+// La segunda compu del barco venía editando sin señal sobre la revisión 1.
+const edicionTarde = await call(capPes, 'PATCH', `/records/${idPes}`, {
+  baseRevision: 1, deviceLabel: 'compu de puente',
+  data: { tipo_zafarrancho: 'Abandono', temas_desarrollados: 'Arriado de balsas' },
+});
+check(edicionTarde.status === 409 && edicionTarde.data.conflictId,
+  'una edición hecha sobre una versión vieja no pisa: devuelve 409',
+  JSON.stringify(edicionTarde.data));
+
+const trasConflicto = await call(capPes, 'GET', `/records/${idPes}`);
+check(trasConflicto.data.revision === 2
+   && trasConflicto.data.data.temas_desarrollados === 'Uso de extintores y mangueras',
+  'el registro conserva la versión del servidor, no la que llegó tarde');
+
+const conflictos = await call(pdPes, 'GET', '/reports/conflicts');
+const mio = conflictos.data.rows.find((r) => r.id === edicionTarde.data.conflictId);
+check(!!mio, 'tierra ve el conflicto pendiente');
+check(mio?.base_revision === 1 && mio?.server_revision === 2
+   && mio?.device_label === 'compu de puente',
+  'el conflicto guarda de qué compu vino y cuántas revisiones se perdió');
+check(mio?.record_code === 'P02-21', 'y de qué registro es');
+
+// Lo que importa: la versión perdedora quedó guardada entera.
+const guardado = await call(pdPes, 'GET', '/reports/conflicts');
+check(guardado.status === 200 && guardado.data.rows.length >= 1,
+  'la versión que llegó tarde no se descartó: quedó para que tierra la resuelva');
+
+// Y el alta sigue siendo idempotente aunque el registro ya haya cambiado.
+const reenvioPes = await call(capPes, 'POST', '/records', {
+  recordTypeId: tiposPes[0].id, vesselId: buquePes.id, clientUuid: uuidPes, data: {},
+});
+check(reenvioPes.status === 200 && reenvioPes.data.id === idPes,
+  'reenviar el alta del mismo borrador devuelve el registro que ya está');
 
 console.log('\n--- Endurecimiento ---');
 const cab = await fetch(`${BASE}/api/health`);

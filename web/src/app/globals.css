@@ -1,0 +1,161 @@
+/*
+ * Pensado para la compu del puente, no para una notebook de oficina: monitor
+ * mediano, a veces con movimiento, a veces de noche. De ahí el cuerpo de letra
+ * grande, el contraste alto y los botones grandes.
+ */
+
+:root {
+  --tinta: #10212e;
+  --tinta-suave: #4a5d6b;
+  --papel: #f4f6f7;
+  --blanco: #ffffff;
+  --borde: #ccd5da;
+  --azul: #12577f;
+  --azul-oscuro: #0d4262;
+  --verde: #1d6b43;
+  --ambar: #9a5b06;
+  --ambar-fondo: #fdf3e0;
+  --rojo: #9c2a2a;
+  --rojo-fondo: #fbecec;
+  --verde-fondo: #e9f4ee;
+  --radio: 6px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+h1 { font-size: 1.6rem; margin: 0 0 .3rem; }
+h2 { font-size: 1.25rem; margin: 1.5rem 0 .6rem; }
+h3 { font-size: 1.05rem; margin: 1.2rem 0 .4rem; color: var(--tinta-suave);
+     text-transform: uppercase; letter-spacing: .04em; }
+
+a { color: var(--azul); }
+
+.contenedor { max-width: 920px; margin: 0 auto; padding: 1rem 1.2rem 4rem; }
+
+/* --- Barra de estado de conexión ---------------------------------------- */
+
+.barra {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: .8rem; flex-wrap: wrap;
+  padding: .55rem 1.2rem;
+  background: var(--tinta); color: var(--blanco);
+  font-size: .92rem;
+}
+.barra .marca { font-weight: 700; letter-spacing: .06em; }
+.barra .espacio { flex: 1; }
+.barra a { color: #cfe6f4; text-decoration: none; }
+.barra a:hover { text-decoration: underline; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .2rem .6rem; border-radius: 999px;
+  font-size: .85rem; font-weight: 600; white-space: nowrap;
+}
+.chip-ok      { background: var(--verde-fondo); color: var(--verde); }
+.chip-espera  { background: var(--ambar-fondo); color: var(--ambar); }
+.chip-problema{ background: var(--rojo-fondo);  color: var(--rojo); }
+.punto { width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; }
+
+/* --- Bloques ------------------------------------------------------------- */
+
+.panel {
+  background: var(--blanco); border: 1px solid var(--borde);
+  border-radius: var(--radio); padding: 1.1rem 1.2rem; margin-bottom: 1rem;
+}
+
+.aviso { padding: .8rem 1rem; border-radius: var(--radio); margin: .8rem 0;
+         border-left: 4px solid; }
+.aviso-espera   { background: var(--ambar-fondo); border-color: var(--ambar); color: #6b3f04; }
+.aviso-problema { background: var(--rojo-fondo);  border-color: var(--rojo);  color: #6e1f1f; }
+.aviso-ok       { background: var(--verde-fondo); border-color: var(--verde); color: #114d30; }
+
+.ayuda { color: var(--tinta-suave); font-size: .9rem; margin: .2rem 0 .8rem; }
+
+/* --- Formularios --------------------------------------------------------- */
+
+.campo { margin-bottom: 1.1rem; }
+.campo > label { display: block; font-weight: 600; margin-bottom: .3rem; }
+.campo .req { color: var(--rojo); }
+
+input[type="text"], input[type="number"], input[type="date"], input[type="time"],
+input[type="email"], input[type="password"], input[type="datetime-local"],
+select, textarea {
+  width: 100%; padding: .55rem .65rem; font: inherit;
+  border: 1px solid var(--borde); border-radius: var(--radio);
+  background: var(--blanco); color: var(--tinta);
+}
+textarea { min-height: 6rem; resize: vertical; }
+input:focus, select:focus, textarea:focus {
+  outline: 3px solid #a9d2ea; outline-offset: 0; border-color: var(--azul);
+}
+input:disabled, select:disabled, textarea:disabled {
+  background: #eef1f3; color: var(--tinta-suave);
+}
+
+.opciones { display: flex; flex-direction: column; gap: .35rem; }
+.opciones label { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+.opciones input[type="checkbox"], .opciones input[type="radio"] {
+  width: 1.15rem; height: 1.15rem; flex: none;
+}
+
+button {
+  font: inherit; font-weight: 600; cursor: pointer;
+  padding: .55rem 1rem; border-radius: var(--radio);
+  border: 1px solid var(--borde); background: var(--blanco); color: var(--tinta);
+}
+button:hover:not(:disabled) { background: #eef1f3; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.principal { background: var(--azul); border-color: var(--azul-oscuro); color: var(--blanco); }
+button.principal:hover:not(:disabled) { background: var(--azul-oscuro); }
+button.peligro { color: var(--rojo); border-color: #e0b4b4; }
+button.chico { padding: .25rem .55rem; font-size: .85rem; }
+
+.botonera { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1.2rem; }
+
+/* --- Tablas de filas repetibles ------------------------------------------ */
+
+.tabla-campo { width: 100%; border-collapse: collapse; margin-bottom: .5rem; }
+.tabla-campo th, .tabla-campo td {
+  border: 1px solid var(--borde); padding: .25rem .35rem; text-align: left;
+  font-size: .95rem;
+}
+.tabla-campo th { background: #eef1f3; font-size: .85rem; }
+.tabla-campo input, .tabla-campo select { padding: .35rem; }
+.tabla-campo .num { width: 2.2rem; text-align: center; color: var(--tinta-suave);
+                    background: #f7f9fa; }
+.desborde { overflow-x: auto; }
+
+/* --- Listados ------------------------------------------------------------ */
+
+.lista { display: flex; flex-direction: column; gap: .5rem; }
+.item {
+  display: flex; align-items: center; gap: .8rem; flex-wrap: wrap;
+  padding: .7rem .9rem; background: var(--blanco);
+  border: 1px solid var(--borde); border-radius: var(--radio);
+  text-decoration: none; color: inherit;
+}
+.item:hover { border-color: var(--azul); }
+.item .titulo { font-weight: 600; }
+.item .detalle { color: var(--tinta-suave); font-size: .9rem; }
+.item .espacio { flex: 1; }
+
+.vacio { text-align: center; color: var(--tinta-suave); padding: 2.5rem 1rem; }
+
+/* --- Impresión ----------------------------------------------------------- */
+
+@media print {
+  .barra, .botonera, .no-imprimir { display: none !important; }
+  body { background: var(--blanco); font-size: 11pt; }
+  .contenedor { max-width: none; padding: 0; }
+  .hoja { page-break-after: always; }
+}

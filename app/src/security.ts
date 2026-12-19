@@ -1,7 +1,39 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Request, Response, NextFunction } from 'express';
 import { HttpError } from './errors.js';
 
 const produccion = process.env.NODE_ENV === 'production';
+
+/**
+ * Huellas de los scripts en línea del front, generadas por su build.
+ *
+ * Next pone en cada página un script en línea con los datos de hidratación, que
+ * `script-src 'self'` bloquearía: la app se vería pero no respondería a nada. La
+ * salida fácil sería 'unsafe-inline', que es abrir justamente la puerta que esta
+ * política cierra. En vez de eso se declaran las huellas exactas: el navegador
+ * ejecuta esos scripts y ningún otro.
+ *
+ * Se lee una sola vez al arrancar. Si el front todavía no se construyó, la lista
+ * queda vacía y la política sigue siendo la estricta de siempre.
+ */
+function huellasDelFront(): string[] {
+  const aqui = path.dirname(fileURLToPath(import.meta.url));
+  const archivo = path.resolve(aqui, '..', '..', 'web', 'out', 'csp-script-hashes.json');
+  try {
+    const leido: unknown = JSON.parse(readFileSync(archivo, 'utf8'));
+    if (!Array.isArray(leido)) return [];
+    // Solo huellas sha256 bien formadas: este archivo entra en una cabecera de
+    // seguridad, así que no se copia nada que no se haya verificado.
+    return leido.filter((h): h is string =>
+      typeof h === 'string' && /^'sha256-[A-Za-z0-9+/]{43}='$/.test(h));
+  } catch {
+    return [];
+  }
+}
+
+const HUELLAS_FRONT = huellasDelFront();
 
 /**
  * Cabeceras de seguridad.
@@ -18,7 +50,7 @@ export function securityHeaders(_req: Request, res: Response, next: NextFunction
   res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'",
-    "script-src 'self'",
+    ["script-src 'self'", ...HUELLAS_FRONT].join(' '),
     "style-src 'self' 'unsafe-inline'",   // la interfaz usa atributos style puntuales
     "img-src 'self' data: blob:",
     "connect-src 'self'",

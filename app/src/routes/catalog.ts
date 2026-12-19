@@ -69,14 +69,25 @@ catalogRouter.get('/catalog', wrap(async (req, res) => {
 catalogRouter.get('/catalog/:recordTypeId', wrap(async (req, res) => {
   const u = user(req);
   const row = await withTenant(u.companyId, u.id, async (tx) => {
+    // Se traen también los datos del encabezado del MGS (empresa, revisión del
+    // manual, norma, vigencia). A bordo esto se guarda en la compu junto con el
+    // formulario, porque la vista de impresión tiene que reproducir el
+    // encabezado del manual aunque el registro nunca haya llegado al servidor:
+    // el zafarrancho se imprime y se firma en el mar.
     const { rows } = await tx.query(
-      `SELECT record_type_id, record_code, record_name, category, scope,
-              procedure_code, current_version_id, current_version, recurrence_type,
-              recurrence_days, signature_requirement, allowed_creator_roles,
-              allowed_reviewer_roles, field_schema,
-              (SELECT requires_signed_attachment FROM record_type_versions
-                WHERE id = current_version_id) AS requires_signed_attachment
-         FROM v_record_type_current WHERE record_type_id = $1`,
+      `SELECT rtc.record_type_id, rtc.record_code, rtc.record_name, rtc.category,
+              rtc.scope, rtc.procedure_code, rtc.procedure_name, rtc.company_name,
+              rtc.manual_revision, rtc.current_version_id, rtc.current_version,
+              rtc.recurrence_type, rtc.recurrence_days, rtc.signature_requirement,
+              rtc.allowed_creator_roles, rtc.allowed_reviewer_roles, rtc.field_schema,
+              mv.regulation_reference, mv.effective_date AS manual_effective_date,
+              rtv.requires_signed_attachment
+         FROM v_record_type_current rtc
+         JOIN record_types rt ON rt.id = rtc.record_type_id
+         JOIN procedures p ON p.id = rt.procedure_id
+         JOIN manual_versions mv ON mv.id = p.manual_version_id
+         JOIN record_type_versions rtv ON rtv.id = rtc.current_version_id
+        WHERE rtc.record_type_id = $1`,
       [req.params.recordTypeId],
     );
     return rows[0];
@@ -89,6 +100,12 @@ catalogRouter.get('/catalog/:recordTypeId', wrap(async (req, res) => {
     category: row.category,
     scope: row.scope,
     procedureCode: row.procedure_code,
+    procedureName: row.procedure_name,
+    // Encabezado del formulario impreso.
+    companyName: row.company_name,
+    manualRevision: row.manual_revision,
+    regulationReference: row.regulation_reference,
+    manualEffectiveDate: row.manual_effective_date,
     versionId: row.current_version_id,
     version: row.current_version,
     recurrenceType: row.recurrence_type,

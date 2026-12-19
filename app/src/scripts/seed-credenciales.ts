@@ -21,6 +21,9 @@ const DEMO = [
   { email: 'capitan@demo.local', password: 'demo1234', pin: '2345' },
   { email: 'jm@demo.local',      password: 'demo1234', pin: '3456' },
   { email: 'guardia@demo.local', password: 'demo1234', pin: '4567' },
+  // Pesantar, la empresa del piloto (db/seed/03_pesantar.sql).
+  { email: 'capitan@pesantar.local', password: 'demo1234', pin: '2345' },
+  { email: 'pd@pesantar.local',      password: 'demo1234', pin: '1234' },
 ];
 
 const rows = await Promise.all(DEMO.map(async (u) => {

@@ -132,6 +132,10 @@ recordsRouter.get('/records/:id', wrap(async (req, res) => {
     occurredAt: i.occurred_at,
     data: i.data,
     status: i.status,
+    // El dispositivo la devuelve al editar (baseRevision) para que el servidor
+    // detecte si la edición se hizo sobre una versión que ya quedó vieja.
+    revision: i.revision,
+    clientUuid: i.client_uuid,
     parentId: i.parent_record_instance_id,
     createdByName: i.created_by_name,
     createdAt: i.created_at,
@@ -151,8 +155,9 @@ recordsRouter.get('/records/:id', wrap(async (req, res) => {
 
 /**
  * Alta de un registro. `clientUuid` lo genera el dispositivo al abrir el borrador
- * local: si la señal se corta durante el envío y el buque reintenta, la restricción
- * única de la base devuelve 409 en vez de duplicar el registro.
+ * local: si la señal se corta durante el envío y el buque reintenta, el alta es
+ * idempotente — devuelve 200 con el registro que ya estaba, en vez de duplicarlo
+ * o de fallar contra la restricción única.
  */
 recordsRouter.post('/records', wrap(async (req, res) => {
   const u = user(req);
@@ -167,27 +172,69 @@ recordsRouter.post('/records', wrap(async (req, res) => {
     );
     if (!rt[0]) throw new HttpError(404, 'Tipo de registro inexistente');
 
+    // ON CONFLICT sobre client_uuid: el buque sube con señal mala, y lo normal es
+    // que la respuesta se pierda aunque el registro haya entrado. Sin esto, el
+    // reintento choca contra el índice único y el capitán ve un error por un
+    // registro que sí se guardó — y termina cargándolo dos veces a mano.
     const { rows } = await tx.query(
       `INSERT INTO record_instances
          (company_id, record_type_id, record_type_version_id, vessel_id, marea, singladura,
           occurred_at, data, status, created_by, client_uuid, parent_record_instance_id, synced_at)
        VALUES ($1,$2,$3,$4,$5,$6,coalesce($7::timestamptz, now()),coalesce($8::jsonb,'{}'::jsonb),
                $9,$10,$11,$12, now())
-       RETURNING id, status`,
+       ON CONFLICT (company_id, client_uuid) WHERE client_uuid IS NOT NULL DO NOTHING
+       RETURNING id, status, revision`,
       [u.companyId, recordTypeId, rt[0].current_version_id, vesselId ?? null, marea ?? null,
        singladura ?? null, occurredAt ?? null, data ? JSON.stringify(data) : null,
        submit ? 'pendiente_revision' : 'borrador', u.id, clientUuid ?? null, parentId ?? null],
     );
-    return rows[0];
+    if (rows[0]) return { row: rows[0], nuevo: true };
+
+    // No insertó: ya existía con ese client_uuid. Se devuelve el que está, para
+    // que el dispositivo lo dé por subido y deje de reintentar.
+    const { rows: previo } = await tx.query(
+      `SELECT id, status, revision FROM record_instances
+        WHERE company_id = $1 AND client_uuid = $2`,
+      [u.companyId, clientUuid],
+    );
+    if (!previo[0]) throw new HttpError(409, 'No se pudo crear el registro');
+    return { row: previo[0], nuevo: false };
   });
-  res.status(201).json(created);
+  res.status(created.nuevo ? 201 : 200).json({ ...created.row, yaExistia: !created.nuevo });
 }));
 
 /** Edición del borrador. La base rechaza editar lo ya aprobado. */
 recordsRouter.patch('/records/:id', wrap(async (req, res) => {
   const u = user(req);
-  const { data, marea, singladura, occurredAt } = req.body ?? {};
-  const updated = await withTenant(u.companyId, u.id, async (tx) => {
+  const { data, marea, singladura, occurredAt, baseRevision, deviceLabel } = req.body ?? {};
+  const resultado = await withTenant(u.companyId, u.id, async (tx) => {
+    // Se bloquea la fila antes de comparar revisiones: dos sincronizaciones que
+    // llegan juntas al volver la señal competirían por el mismo registro, y sin
+    // el lock las dos leerían la misma revisión y las dos se creerían al día.
+    const { rows: actual } = await tx.query(
+      `SELECT revision, status FROM record_instances WHERE id = $1 FOR UPDATE`,
+      [req.params.id],
+    );
+    if (!actual[0]) return null;
+
+    // baseRevision ausente = el cliente no sabe de revisiones (la app vieja, o una
+    // edición hecha con el registro a la vista). Se acepta como antes: exigirla
+    // rompería a cualquiera que todavía no la mande.
+    if (baseRevision !== undefined && baseRevision !== null
+        && Number(baseRevision) !== actual[0].revision) {
+      const { rows: conflicto } = await tx.query(
+        `INSERT INTO record_instance_conflicts
+           (company_id, record_instance_id, base_revision, server_revision,
+            data, marea, singladura, occurred_at, submitted_by, device_label)
+         VALUES ($1,$2,$3,$4,coalesce($5::jsonb,'{}'::jsonb),$6,$7,$8::timestamptz,$9,$10)
+         RETURNING id, detected_at`,
+        [u.companyId, req.params.id, Number(baseRevision), actual[0].revision,
+         data ? JSON.stringify(data) : null, marea ?? null, singladura ?? null,
+         occurredAt ?? null, u.id, deviceLabel ?? null],
+      );
+      return { conflicto: conflicto[0], serverRevision: actual[0].revision };
+    }
+
     const { rows } = await tx.query(
       `UPDATE record_instances
           SET data = coalesce($2::jsonb, data),
@@ -195,14 +242,26 @@ recordsRouter.patch('/records/:id', wrap(async (req, res) => {
               singladura = coalesce($4, singladura),
               occurred_at = coalesce($5::timestamptz, occurred_at)
         WHERE id = $1
-        RETURNING id, status`,
+        RETURNING id, status, revision`,
       [req.params.id, data ? JSON.stringify(data) : null, marea ?? null,
        singladura ?? null, occurredAt ?? null],
     );
-    return rows[0];
+    return { row: rows[0] };
   });
-  if (!updated) throw new HttpError(404, 'Registro inexistente');
-  res.json(updated);
+  if (!resultado) throw new HttpError(404, 'Registro inexistente');
+
+  // 409 y no 200: el dispositivo tiene que saber que lo suyo NO quedó aplicado,
+  // para mostrarlo como "en conflicto" y no como subido.
+  if ('conflicto' in resultado) {
+    res.status(409).json({
+      error: 'El registro cambió en el servidor mientras esto se editaba sin conexión. '
+           + 'Tu versión quedó guardada y la resuelve tierra; no se perdió nada.',
+      conflictId: resultado.conflicto.id,
+      serverRevision: resultado.serverRevision,
+    });
+    return;
+  }
+  res.json(resultado.row);
 }));
 
 /** Envío a revisión: borrador -> pendiente_revision. */

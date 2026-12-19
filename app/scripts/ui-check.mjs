@@ -1,5 +1,14 @@
 /**
- * Verificación de la interfaz con un navegador real, contra un servidor corriendo.
+ * Verificación del CLIENTE DE REFERENCIA (app/public) con un navegador real.
+ *
+ * OJO: desde que existe web/, el servidor sirve el front de Next y este script
+ * ya no encuentra esta interfaz. app/public quedó como respaldo para cuando
+ * web/out no está construido. La prueba viva de la interfaz es
+ * web/scripts/ui-check.mjs, que además corta la conexión para verificar el modo
+ * sin internet.
+ *
+ * Para correr esta: construir sin web/out presente, o apuntar a un despliegue
+ * que sirva el prototipo.
  *
  * Recorre el circuito del piloto: el capitán carga un zafarrancho (RE-01A), lo
  * envía, adjunta el PDF del formulario firmado a mano y lo imprime; el PD lo

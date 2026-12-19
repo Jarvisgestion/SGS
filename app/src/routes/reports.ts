@@ -72,3 +72,33 @@ reportsRouter.get('/reports/pending', wrap(async (req, res) => {
     })),
   });
 }));
+
+/**
+ * Ediciones que llegaron del buque sobre una versión que ya había cambiado.
+ *
+ * Existe antes que la pantalla de resolución a propósito: el dato se guarda desde
+ * el primer día, así que cuando se construya la pantalla va a tener historia que
+ * mostrar en vez de empezar vacía. Mientras tanto, tierra al menos se entera de
+ * que hay algo para mirar.
+ */
+reportsRouter.get('/reports/conflicts', wrap(async (req, res) => {
+  const u = user(req);
+  const rows = await withTenant(u.companyId, u.id, async (tx) => {
+    const { rows } = await tx.query(
+      `SELECT c.id, c.record_instance_id, c.base_revision, c.server_revision,
+              c.detected_at, c.device_label, c.resolution,
+              su.full_name AS submitted_by_name,
+              rtc.record_code, rtc.record_name, v.name AS vessel_name,
+              ri.status AS record_status, ri.revision AS record_revision
+         FROM record_instance_conflicts c
+         JOIN users su ON su.id = c.submitted_by
+         JOIN record_instances ri ON ri.id = c.record_instance_id
+         JOIN v_record_type_current rtc ON rtc.record_type_id = ri.record_type_id
+         LEFT JOIN vessels v ON v.id = ri.vessel_id
+        WHERE c.resolution = 'pendiente'
+        ORDER BY c.detected_at DESC`,
+    );
+    return rows;
+  });
+  res.json({ rows });
+}));
