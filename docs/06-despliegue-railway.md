@@ -87,9 +87,11 @@ en este orden:
 
 1. **Entra con el capitán de Pesantar** (`capitan@pesantar.local`) y aparece
    "Registro de Zafarrancho". Si no aparece, revisar `PILOT_PROCEDURES`.
-2. **Edge ofrece instalar la aplicación** (menú `…` → Aplicaciones). Si no la
-   ofrece, es que la dirección no está por HTTPS: sin eso el navegador no instala
-   el ícono ni guarda la app para usarla sin internet.
+2. **Chrome ofrece instalar la aplicación** (menú `⋮` → Enviar, guardar y
+   compartir → Instalar página como aplicación). Si no la ofrece, lo primero a
+   revisar es que la dirección esté por HTTPS: sin eso el navegador no instala el
+   ícono ni guarda la app para usarla sin internet. En Edge el camino es menú `…`
+   → Aplicaciones.
 3. **Con el wifi apagado, el ícono abre igual.** Esta es la que importa: si falla,
    la app no sirve a bordo aunque todo lo demás ande.
 

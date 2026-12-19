@@ -102,19 +102,19 @@ export default function PaginaBandeja() {
           cuando hay señal.
         </p>
 
-        <h2>Cargar un registro</h2>
+        <h2 id="cargar">Cargar un registro</h2>
         {catalogo.length === 0 ? (
           <div className="aviso aviso-espera">
             Todavía no se descargaron los formularios en esta compu. Conectate a internet
             y volvé a ingresar para bajarlos.
           </div>
         ) : (
-          <div className="lista">
+          <div className="lista" aria-labelledby="cargar">
             {catalogo.map((def) => (
               <button
                 key={def.id}
                 type="button"
-                className="item"
+                className="item item-nuevo"
                 style={{ textAlign: 'left' }}
                 onClick={() => { void nuevo(def); }}
               >
@@ -133,15 +133,19 @@ export default function PaginaBandeja() {
           </div>
         )}
 
-        <h2>Cargados en esta compu</h2>
+        <h2 id="cargados">Cargados en esta compu</h2>
         {registros.length === 0 ? (
           <p className="vacio">Todavía no hay registros cargados acá.</p>
         ) : (
-          <div className="lista">
+          <div className="lista" aria-labelledby="cargados">
             {registros.map((r) => {
               const e = ETIQUETA[r.estadoSync];
               return (
-                <Link key={r.clientUuid} href={`/registro/?b=${r.clientUuid}`} className="item">
+                <Link
+                  key={r.clientUuid}
+                  href={`/registro/?b=${r.clientUuid}`}
+                  className="item item-cargado"
+                >
                   <span>
                     <span className="titulo">{r.recordName}</span>
                     <br />

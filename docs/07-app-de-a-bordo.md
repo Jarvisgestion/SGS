@@ -6,7 +6,7 @@ programa.
 
 ## 1. Qué es
 
-Es una **app web instalable**: se abre una vez desde Edge o Chrome, se aprieta
+Es una **app web instalable**: se abre una vez desde Chrome, se aprieta
 "Instalar", y queda el ícono en el escritorio igual que cualquier programa. Desde
 ahí abre en su propia ventana, sin barra de direcciones, y **funciona sin
 internet**.
@@ -17,27 +17,47 @@ aplicación que se ve desde tierra, pero guardada en la compu.
 | | |
 |---|---|
 | **Dónde corre** | La compu fija del barco, Windows 11 |
-| **Qué navegador necesita** | Edge (viene con Windows 11) o Chrome |
+| **Qué navegador necesita** | Chrome. Si en el barco no está, sirve igual Edge, que ya viene con Windows 11 |
 | **Internet** | Hace falta **una sola vez**, para instalar e ingresar. Después no |
 | **Dónde quedan los datos** | En el disco de esa compu, hasta que hay señal |
 | **Impresora** | La que tenga el barco. Se imprime desde la app |
 
 ## 2. Instalación en el barco (una vez por compu)
 
-1. Con internet, abrir Edge e ir a la dirección de la plataforma.
+1. Con internet, abrir **Chrome** e ir a la dirección de la plataforma.
 2. Ingresar con el correo y la contraseña del capitán.
 3. Esperar el cartel **"Descargando los formularios para poder usarlos sin
    internet"**. Son unos segundos. **Este paso es el importante:** acá la app se
    baja los formularios del manual y los guarda en la compu. Si se saltea, en el
    mar no va a haber formularios que cargar.
-4. En Edge, menú `…` → **Aplicaciones** → **Instalar este sitio como una
-   aplicación**. Queda el ícono en el escritorio.
+4. Instalar el ícono:
+   - **En Chrome:** menú `⋮` (arriba a la derecha) → **Enviar, guardar y
+     compartir** → **Instalar página como aplicación**. En algunas versiones
+     aparece además un ícono de pantalla con una flecha ⊕ a la derecha de la
+     barra de direcciones: es el mismo atajo.
+   - **En Edge** (si en el barco no hay Chrome): menú `…` → **Aplicaciones** →
+     **Instalar este sitio como una aplicación**.
+
+   Queda el ícono en el escritorio.
 5. Probar que quedó bien: cerrar todo, **desconectar el wifi**, y abrir el ícono.
    Tiene que abrir igual, con el cartel naranja *"Sin internet · se guarda en
    esta compu"*. Si abre, está listo.
 
 El paso 5 no es opcional. Es la única forma de saber que la instalación quedó
 bien antes de que el barco se vaya.
+
+**Dos cosas hay que mirarlas con el ojo, una sola vez**, porque ningún test las
+puede comprobar solo:
+
+- Que en el paso 4 el navegador **ofrezca** "Instalar". Si la opción no aparece,
+  no está instalando nada: falta HTTPS (ver punto 7) o la app no se cargó bien.
+  No seguir: avisar.
+- Que la ventana que abre el ícono **no tenga barra de direcciones**. Si la
+  tiene, se abrió el sitio en una pestaña común, no la app instalada.
+
+Las pruebas automáticas sí comprueban que la app cumple todos los requisitos para
+que Chrome ofrezca instalarla, y que una vez instalada abre y funciona sin
+internet.
 
 ## 3. Cómo se trabaja a bordo
 
@@ -149,7 +169,8 @@ navegador, no de este sistema. En Railway ya viene por HTTPS.
 ```bash
 cd app && BASE_URL=http://localhost:3000 npm run smoke      # 67 sobre la API
 # reiniciar el servidor acá (ver más abajo por qué)
-cd web && BASE_URL=http://localhost:3000 node scripts/ui-check.mjs   # 39 con navegador real
+cd web && BASE_URL=http://localhost:3000 node scripts/ui-check.mjs       # 50 con navegador real
+cd web && BASE_URL=http://localhost:3000 node scripts/app-instalada.mjs  # 13 como app instalada
 ```
 
 Dos cosas que hacen tropezar al correrlas seguidas, y no son fallas:
@@ -162,10 +183,23 @@ Dos cosas que hacen tropezar al correrlas seguidas, y no son fallas:
   con la credencial del dueño), o todo lo demás falla con "Credenciales
   incorrectas".
 
-`ui-check` es la que importa para el barco: abre un navegador de verdad, carga un
-zafarrancho, **corta la conexión**, reabre la app, comprueba que lo tipeado sigue
-ahí, adjunta el formulario firmado sin señal, la envía, **devuelve la conexión** y
-verifica que subió entera al servidor. Necesita Playwright instalado.
+`ui-check` abre un navegador de verdad, carga un zafarrancho, **corta la
+conexión**, reabre la app, comprueba que lo tipeado sigue ahí, adjunta el
+formulario firmado sin señal, la envía, **devuelve la conexión** y verifica que
+subió entera al servidor. También revisa, uno por uno, todos los requisitos que
+Chrome exige para ofrecer "Instalar" — incluso que cada ícono declarado exista y
+mida de verdad lo que dice — porque Chrome, si falta alguno, no avisa cuál:
+simplemente no ofrece instalar.
+
+`app-instalada` es la que más se parece a lo que va a pasar en el barco: usa un
+perfil guardado en disco como el de la compu real, ingresa con internet,
+**cierra el navegador entero**, lo reabre sin internet y comprueba que la app
+abre igual, que no pide ingresar de nuevo, que el zafarrancho a medio cargar
+sigue ahí con todo lo tipeado, que lo que se escriba sin señal se guarda, y que
+la vista de impresión abre y se vuelve sin dejar a nadie en una pantalla en
+blanco.
+
+Las dos necesitan Playwright instalado.
 
 ## 8. Lo que todavía no está
 

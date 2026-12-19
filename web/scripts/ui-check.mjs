@@ -73,6 +73,63 @@ try {
   check(catalogoGuardado > 0, `el catálogo está guardado en la compu (${catalogoGuardado} formulario/s)`);
 
   // -------------------------------------------------------------------------
+  console.log('\n--- Chrome la puede instalar ---');
+  //
+  // Chrome se niega a instalar una app si falta cualquiera de estos requisitos,
+  // y no dice cuál: simplemente no ofrece "Instalar". Se comprueban uno por uno
+  // porque el síntoma en el barco sería "no me aparece la opción" y nadie
+  // sabría por qué.
+
+  const manifiesto = await pagina.evaluate(async (base) => {
+    const res = await fetch(`${base}/manifest.webmanifest`);
+    return { status: res.status, tipo: res.headers.get('content-type'), cuerpo: await res.json() };
+  }, BASE);
+
+  check(manifiesto.status === 200, 'el manifiesto se sirve');
+  const m = manifiesto.cuerpo ?? {};
+  check(typeof m.name === 'string' && m.name.length > 0, 'tiene nombre');
+  check(typeof m.short_name === 'string' && m.short_name.length > 0,
+    'tiene nombre corto, que es el que va debajo del ícono');
+  check(m.start_url === '/', 'tiene dirección de arranque');
+  check(['standalone', 'fullscreen', 'minimal-ui'].includes(m.display),
+    `abre en ventana propia y no en una pestaña (display: ${m.display})`);
+
+  // Los tamaños declarados tienen que coincidir con los archivos de verdad: un
+  // manifiesto que promete 512x512 y entrega 192 hace que Chrome no instale.
+  const iconos = await pagina.evaluate(async (lista) => {
+    const salida = [];
+    for (const icono of lista) {
+      const res = await fetch(icono.src);
+      if (!res.ok) { salida.push({ src: icono.src, error: res.status }); continue; }
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      // En un PNG, el ancho y el alto están en el trozo IHDR: cuatro bytes
+      // cada uno, a partir del byte 16.
+      const vista = new DataView(bytes.buffer);
+      const esPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+      salida.push({
+        src: icono.src,
+        declarado: icono.sizes,
+        real: esPng ? `${vista.getUint32(16)}x${vista.getUint32(20)}` : 'no es PNG',
+        proposito: icono.purpose,
+      });
+    }
+    return salida;
+  }, m.icons ?? []);
+
+  check(iconos.every((i) => !i.error), 'todos los íconos del manifiesto existen',
+    JSON.stringify(iconos.filter((i) => i.error)));
+  check(iconos.every((i) => i.declarado === i.real),
+    'y su tamaño real coincide con el declarado', JSON.stringify(iconos));
+  check(iconos.some((i) => i.real === '192x192'), 'hay un ícono de 192x192');
+  check(iconos.some((i) => i.real === '512x512'), 'hay uno de 512x512');
+  check(iconos.some((i) => (i.proposito ?? '').includes('maskable')),
+    'y uno recortable, para que no salga un cuadrado en la barra de tareas');
+
+  // Sin el alcance correcto, la ventana instalada expulsa al navegador apenas
+  // se navega a otra pantalla de la propia app.
+  check(m.scope === '/', 'el alcance cubre toda la app');
+
+  // -------------------------------------------------------------------------
   console.log('\n--- El service worker guarda la app ---');
   await pagina.waitForFunction(
     () => navigator.serviceWorker.controller !== null || navigator.serviceWorker.ready,
