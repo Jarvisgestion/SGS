@@ -174,8 +174,14 @@ if (nuevaClave) {
 }
 
 // --- 5. Directorio de adjuntos -------------------------------------------
-fs.mkdirSync(config.attachmentsDir, { recursive: true });
-log(`adjuntos en ${config.attachmentsDir}`);
+if (config.attachmentsStorage === 'base') {
+  // Sin disco persistente el archivo se perdería en cada reinicio, así que el
+  // contenido va en attachments.content. No hay directorio que crear.
+  log('adjuntos: dentro de la base (no hay disco persistente)');
+} else {
+  fs.mkdirSync(config.attachmentsDir, { recursive: true });
+  log(`adjuntos en ${config.attachmentsDir}`);
+}
 
 await admin.end();
 log('listo');

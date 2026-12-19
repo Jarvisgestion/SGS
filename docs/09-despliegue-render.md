@@ -21,22 +21,34 @@ No hay que configurar nada a mano: el repositorio ya trae un archivo
 
 2. Arriba a la derecha, **New** → **Blueprint**.
 
-3. Elegir el repositorio **SGS**. Si no aparece en la lista, hay un enlace para
-   darle permiso a Render sobre el repositorio; después vuelve a esta pantalla.
+3. Aparece la lista de repositorios. Al lado de **SGS**, apretar **Connect**.
 
-4. En **Branch**, elegir `claude/model-testing-successful-z4a1u6`.
+   Si SGS no está en la lista, hay un enlace para darle permiso a Render sobre
+   el repositorio; después se vuelve a esta pantalla.
 
-   Esto es lo más importante de toda la página. La rama por omisión del
-   repositorio sólo tiene los documentos, sin código.
+4. Se abre un formulario con dos campos:
 
-5. Render lee el archivo y muestra lo que va a crear: un servicio web llamado
-   `sgs` y una base de datos llamada `sgs-db`, las dos en plan **Free**.
+   - **Blueprint Name**: cualquier nombre, es sólo una etiqueta. `SGS` sirve.
+   - **Branch**: elegir **`claude/model-testing-successful-z4a1u6`**.
+
+   **Este segundo campo es lo más importante de toda la pantalla.** La rama por
+   omisión del repositorio sólo tiene los documentos: ni el código ni el archivo
+   que Render necesita leer. Si queda esa, no va a encontrar nada.
+
+   El campo *Blueprint Path* se deja como viene.
+
+5. Render lee el archivo y muestra la lista de lo que va a crear: un servicio
+   web llamado `sgs` y una base de datos llamada `sgs-db`, las dos en plan
+   **Free**.
+
+   Si en vez de esa lista aparecen errores, el archivo tiene algún problema:
+   mandame lo que diga la pantalla.
 
 6. Va a pedir **un solo dato**: `DEMO_PASSWORD`. Es la contraseña con la que se
    va a entrar a probar. Poner una que te acuerdes; no es la contraseña
    definitiva de nadie, son las cuentas de prueba.
 
-7. **Apply** / **Create**. Y esperar.
+7. **Deploy Blueprint**. Y esperar.
 
 El primer armado tarda varios minutos: Render tiene que bajar todo, construir la
 aplicación y la interfaz, crear la base y cargarla. Es la única vez que tarda
@@ -63,6 +75,12 @@ Dos cosas a mirar:
 Arriba del todo, en la página del servicio, está la dirección: algo como
 `https://sgs.onrender.com`. Esa es la que va al barco. Viene por HTTPS sola, que
 es lo que Chrome exige para dejar instalar la app.
+
+> Esto se probó acá antes de dártelo: se armó la imagen con el mismo
+> `Dockerfile`, se la hizo arrancar contra una base vacía —aplicó las doce
+> migraciones, creó el rol acotado, cargó el catálogo de Pesantar— y se le
+> pasaron las cuatro tandas de pruebas: 137 comprobaciones, todas bien. Lo único
+> que no se puede probar desde acá es el Render de verdad.
 
 A partir de acá, seguir con **`docs/08-como-la-pruebo.md`**, desde el punto "Y
 recién ahí, la prueba en la compu".

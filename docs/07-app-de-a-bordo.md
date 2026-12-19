@@ -167,6 +167,8 @@ navegador, no de este sistema. En Railway ya viene por HTTPS.
 ### Pruebas
 
 ```bash
+# Todas toman DEMO_PASSWORD: cada despliegue elige la suya. Sin la variable,
+# usan demo1234, que es la de desarrollo.
 cd app && BASE_URL=http://localhost:3000 npm run smoke      # 67 sobre la API
 
 # Adjuntos sin disco persistente (el modo de los planes gratuitos). Hay que
@@ -205,6 +207,30 @@ la vista de impresión abre y se vuelve sin dejar a nadie en una pantalla en
 blanco.
 
 Las dos necesitan Playwright instalado.
+
+### Probar la imagen entera, como la va a correr el proveedor
+
+Las cuatro suites corren igual contra el contenedor, que es la prueba que más
+se parece al despliegue de verdad: construye la imagen con el `Dockerfile`,
+arranca contra una base **vacía** y deja que el arranque aplique las
+migraciones, cree el rol acotado y cargue la semilla, igual que en el primer
+despliegue.
+
+```bash
+docker build -t sgs .
+createdb sgs_prueba    # vacía a propósito
+docker run -d --name sgs --network host \
+  -e DATABASE_URL="postgres://dueño:clave@127.0.0.1:5432/sgs_prueba" \
+  -e APP_DB_USER=sgs_web -e APP_DB_PASSWORD=otra-clave \
+  -e SESSION_SECRET=una-cadena-larga-y-aleatoria \
+  -e ATTACHMENTS_STORAGE=base -e PILOT_PROCEDURES=PE-01,P02 \
+  -e DEMO_PASSWORD=loquesea -e PORT=10000 sgs
+docker logs sgs        # tiene que decir "Interfaz: web/out (Next)"
+```
+
+Y después las suites con `BASE_URL=http://localhost:10000`. Acordarse de
+reiniciar el contenedor entre `smoke` y las demás: `smoke` termina probando el
+bloqueo por intentos fallidos y deja la IP bloqueada diez minutos.
 
 ## 8. Dónde se guardan los escaneos
 

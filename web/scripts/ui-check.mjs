@@ -22,7 +22,9 @@ import { chromium } from 'playwright';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:3000';
 const USUARIO = process.env.USUARIO ?? 'capitan@pesantar.local';
-const CLAVE = process.env.CLAVE ?? 'demo1234';
+// Una sola variable para todas las suites: cada despliegue elige su
+// contraseña de semilla, así que contra un servidor publicado hay que pasarla.
+const CLAVE = process.env.DEMO_PASSWORD ?? process.env.CLAVE ?? 'demo1234';
 
 let ok = 0;
 const fallas = [];

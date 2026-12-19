@@ -7,8 +7,13 @@
  * esquema llegan al cliente como errores HTTP con sentido.
  *
  * Uso: BASE_URL=http://localhost:3000 node scripts/smoke.js
+ *
+ * DEMO_PASSWORD es la contraseña de las cuentas de la semilla. En desarrollo
+ * suele ser demo1234, pero cada despliegue elige la suya, así que para correr
+ * esto contra un servidor publicado hay que pasarla.
  */
 const BASE = process.env.BASE_URL ?? 'http://localhost:3000';
+const PASSWORD = process.env.DEMO_PASSWORD ?? 'demo1234';
 let ok = 0;
 const fails = [];
 
@@ -31,8 +36,12 @@ async function call(token, method, path, body) {
 }
 
 const login = async (email) => {
-  const r = await call(null, 'POST', '/auth/login', { email, password: 'demo1234' });
-  if (r.status !== 200) throw new Error(`login ${email}: ${r.status} ${JSON.stringify(r.data)}`);
+  const r = await call(null, 'POST', '/auth/login', { email, password: PASSWORD });
+  if (r.status !== 200) {
+    throw new Error(`login ${email}: ${r.status} ${JSON.stringify(r.data)}`
+      + (r.status === 401 ? ' — ¿es la DEMO_PASSWORD de ese despliegue?' : '')
+      + (r.status === 429 ? ' — reiniciá el servidor: el contador de intentos vive en memoria.' : ''));
+  }
   return r.data.token;
 };
 
