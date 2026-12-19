@@ -9,7 +9,13 @@
  * Una prueba de API no alcanza acá: el service worker, IndexedDB y el evento de
  * reconexión solo existen dentro de un navegador.
  *
- * Uso: BASE_URL=http://localhost:3000 node scripts/ui-check.mjs
+ * Playwright no es dependencia del proyecto: pesa cientos de megas y no tiene
+ * por qué viajar a la imagen que corre en el servidor.
+ *
+ *   npm i --no-save playwright && npx playwright install chromium
+ *   BASE_URL=http://localhost:3000 node scripts/ui-check.mjs
+ *
+ * Si el navegador ya está en la máquina: CHROMIUM_PATH=/ruta/al/chrome
  */
 
 import { chromium } from 'playwright';

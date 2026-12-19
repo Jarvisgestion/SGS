@@ -20,6 +20,24 @@ const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const dirMigraciones = path.join(raiz, 'db', 'migrations');
 const dirSemilla = path.join(raiz, 'db', 'seed');
 
+/**
+ * Las cuentas que crean las semillas, con su PIN.
+ *
+ * Es una lista cerrada y escrita a mano, no un patrón de correo: así
+ * RESET_DEMO_PASSWORD no puede usarse nunca para apropiarse de la cuenta de una
+ * persona real que la empresa haya dado de alta después. Si entra una cuenta
+ * real, no está acá y el reset no la toca.
+ *
+ * Las @pesantar.local son del piloto (db/seed/03_pesantar.sql): sin contraseña
+ * no se podría entrar a probar el zafarrancho en un despliegue nuevo, que es
+ * justamente para lo que está esa semilla.
+ */
+const CUENTAS_SEMILLA: Record<string, string> = {
+  'pd@demo.local': '1234', 'capitan@demo.local': '2345',
+  'jm@demo.local': '3456', 'guardia@demo.local': '4567',
+  'pd@pesantar.local': '1234', 'capitan@pesantar.local': '2345',
+};
+
 const admin = new pg.Client({ connectionString: config.adminDatabaseUrl });
 await admin.connect();
 
@@ -96,18 +114,16 @@ if (Number(conteo.rows[0]?.count ?? 0) > 0) {
   // se genera una al azar y se imprime una sola vez en el log del despliegue:
   // así una instalación pública no queda con la contraseña de ejemplo.
   const clave = process.env.DEMO_PASSWORD ?? crypto.randomBytes(9).toString('base64url');
-  const pines: Record<string, string> = {
-    'pd@demo.local': '1234', 'capitan@demo.local': '2345',
-    'jm@demo.local': '3456', 'guardia@demo.local': '4567',
-  };
-  for (const [email, pin] of Object.entries(pines)) {
-    await admin.query(
+  const asignadas: string[] = [];
+  for (const [email, pin] of Object.entries(CUENTAS_SEMILLA)) {
+    const res = await admin.query(
       'UPDATE users SET password_hash = $2, pin_hash = $3 WHERE lower(email) = lower($1)',
       [email, hashSecret(clave), hashSecret(pin)],
     );
+    if (res.rowCount) asignadas.push(email);
   }
   log('----------------------------------------------------------');
-  log(`usuarios de demostración: ${Object.keys(pines).join(', ')}`);
+  log(`usuarios cargados: ${asignadas.join(', ')}`);
   log(`contraseña: ${clave}`);
   log('PIN: PD 1234 · Capitán 2345 · Jefe de Máquinas 3456 · Guardia 4567');
   log('Anotá la contraseña: no se vuelve a mostrar.');
@@ -121,15 +137,10 @@ if (Number(conteo.rows[0]?.count ?? 0) > 0) {
 //
 // Alcanza únicamente a las cuentas @demo.local. Es a propósito: así esta variable
 // no puede usarse para apropiarse de la cuenta de una persona real.
-const CUENTAS_DEMO: Record<string, string> = {
-  'pd@demo.local': '1234', 'capitan@demo.local': '2345',
-  'jm@demo.local': '3456', 'guardia@demo.local': '4567',
-};
-
 const nuevaClave = process.env.RESET_DEMO_PASSWORD;
 if (nuevaClave) {
   const actualizados: string[] = [];
-  for (const [email, pin] of Object.entries(CUENTAS_DEMO)) {
+  for (const [email, pin] of Object.entries(CUENTAS_SEMILLA)) {
     const res = await admin.query<{ full_name: string }>(
       `UPDATE users SET password_hash = $2, pin_hash = $3, status = 'activo'
         WHERE lower(email) = lower($1) RETURNING full_name`,
@@ -140,10 +151,10 @@ if (nuevaClave) {
 
   log('----------------------------------------------------------');
   if (actualizados.length === 0) {
-    log('RESET_DEMO_PASSWORD está definida pero no existe ninguna cuenta @demo.local.');
+    log('RESET_DEMO_PASSWORD está definida pero no existe ninguna cuenta de la semilla.');
     log('La base tiene datos de otra procedencia: revisá qué usuarios hay cargados.');
   } else {
-    log(`contraseña reasignada a ${actualizados.length} cuenta(s) de demostración:`);
+    log(`contraseña reasignada a ${actualizados.length} cuenta(s) de la semilla:`);
     for (const a of actualizados) log(`  ${a}`);
     log('PIN: PD 1234 · Capitán 2345 · Jefe de Máquinas 3456 · Guardia 4567');
     log('QUITÁ la variable RESET_DEMO_PASSWORD: mientras esté, la contraseña se');
@@ -154,10 +165,10 @@ if (nuevaClave) {
   // Diagnóstico: una cuenta sin contraseña no puede entrar, y desde afuera se ve
   // igual que una contraseña equivocada.
   const sinClave = await admin.query<{ email: string }>(
-    `SELECT email FROM users
-      WHERE password_hash IS NULL AND lower(email) LIKE '%@demo.local'`);
+    'SELECT email FROM users WHERE password_hash IS NULL AND lower(email) = ANY($1)',
+    [Object.keys(CUENTAS_SEMILLA)]);
   if (sinClave.rows.length > 0) {
-    log(`cuentas de demostración sin contraseña: ${sinClave.rows.map((r) => r.email).join(', ')}`);
+    log(`cuentas de la semilla sin contraseña: ${sinClave.rows.map((r) => r.email).join(', ')}`);
     log('Definí RESET_DEMO_PASSWORD para asignarles una sin tocar el resto de los datos.');
   }
 }

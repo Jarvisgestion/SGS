@@ -13,13 +13,20 @@ Un proyecto con **dos servicios**:
 | La aplicación | Desde el repositorio de GitHub. |
 
 **Repositorio:** `Jarvisgestion/SGS`
-**Rama:** `claude/session-continuation-00xn6o`
+**Rama:** `claude/model-testing-successful-z4a1u6`
 
-La rama importa: la rama por defecto del repositorio es anterior y solo tiene los
-documentos de relevamiento, sin código.
+La rama importa: la rama por defecto del repositorio solo tiene los documentos de
+relevamiento, sin código. Y dentro de las que sí tienen código, esta es la que
+trae la app de a bordo (`web/`); las anteriores sirven el cliente de referencia
+viejo, que no se instala ni funciona sin internet.
 
 El directorio raíz se deja como viene (la raíz del repositorio), porque el
-`Dockerfile` necesita tanto `app/` como `db/`.
+`Dockerfile` necesita `app/`, `db/` y `web/`.
+
+El `Dockerfile` construye el front en una etapa aparte y **falla el despliegue**
+si ese build no produjo la app completa. Es a propósito: si lo dejara pasar, el
+servidor arrancaría con el cliente viejo y nadie se enteraría hasta abrirlo desde
+un barco. Si el despliegue falla ahí, el log de Railway dice qué faltó.
 
 ## 2. Variables de entorno
 
@@ -31,11 +38,11 @@ En el servicio de la aplicación:
 | `SESSION_SECRET` | cadena larga y aleatoria | Firma las sesiones. **Obligatoria**: la aplicación no arranca sin ella. |
 | `APP_DB_USER` | `sgs_web` | El rol acotado con el que se conecta la aplicación |
 | `APP_DB_PASSWORD` | cadena aleatoria | Contraseña de ese rol |
-| `PILOT_PROCEDURES` | `PE-01` | Recorta la carga al piloto. Vaciarla habilita todo el catálogo. |
+| `PILOT_PROCEDURES` | `PE-01,P02` | Recorta la carga al piloto. `PE-01` es la numeración del catálogo de referencia y `P02` la de Pesantar, que numera distinto el mismo procedimiento. Vaciarla habilita todo el catálogo. |
 | `ATTACHMENTS_DIR` | `/data/attachments` | Ya viene puesta en el `Dockerfile` |
 | `DEMO_PASSWORD` | opcional | Contraseña de los usuarios de demostración. Si no se define, se genera una al azar y aparece **una sola vez** en el log del primer despliegue. |
 | `SEED_DEMO` | `false`, opcional | Impide cargar los datos de demostración en una base vacía |
-| `RESET_DEMO_PASSWORD` | opcional, temporal | Reasigna la contraseña de las cuentas `@demo.local` sobre una base que ya tiene datos. Ver abajo. |
+| `RESET_DEMO_PASSWORD` | opcional, temporal | Reasigna la contraseña de las cuentas de la semilla sobre una base que ya tiene datos. Ver abajo. |
 | `FORCE_HTTPS` | `true`, opcional | Redirige http a https. Ver la advertencia de abajo antes de activarla. |
 
 `PORT` la inyecta Railway y la aplicación la respeta; no hay que definirla.
@@ -64,10 +71,37 @@ Para asignar una nueva sin perder nada:
 2. Redesplegar. El log confirma qué cuentas se actualizaron.
 3. **Quitar la variable** y volver a desplegar.
 
-Solo reescribe la contraseña y el PIN de las cuatro cuentas `@demo.local`. No
-toca registros, adjuntos, revisiones ni ningún otro usuario. Está acotada a esas
-cuentas a propósito: así no puede usarse para apropiarse de la cuenta de una
-persona real.
+Solo reescribe la contraseña y el PIN de las cuentas que crean las semillas: las
+cuatro `@demo.local` y las dos del piloto de Pesantar (`capitan@pesantar.local`,
+`pd@pesantar.local`). No toca registros, adjuntos, revisiones ni ningún otro
+usuario.
+
+La lista de cuentas está escrita a mano en el código, no es un patrón de correo:
+si la empresa da de alta una persona real, no está en esa lista y esta variable
+no puede tocarla.
+
+## 4. Probar que quedó bien
+
+Después del primer despliegue, abrir la dirección pública y comprobar tres cosas,
+en este orden:
+
+1. **Entra con el capitán de Pesantar** (`capitan@pesantar.local`) y aparece
+   "Registro de Zafarrancho". Si no aparece, revisar `PILOT_PROCEDURES`.
+2. **Edge ofrece instalar la aplicación** (menú `…` → Aplicaciones). Si no la
+   ofrece, es que la dirección no está por HTTPS: sin eso el navegador no instala
+   el ícono ni guarda la app para usarla sin internet.
+3. **Con el wifi apagado, el ícono abre igual.** Esta es la que importa: si falla,
+   la app no sirve a bordo aunque todo lo demás ande.
+
+El log del arranque dice qué interfaz quedó sirviendo:
+
+```
+SGS escuchando en http://localhost:8080
+Interfaz: web/out (Next)
+```
+
+Si dice `app/public (prototipo)`, el front no se construyó y lo que se está
+sirviendo es la interfaz vieja.
 
 El tercer paso importa. Mientras la variable esté puesta, la contraseña se
 reescribe en cada despliegue —con lo cual no se puede cambiar desde ningún otro
