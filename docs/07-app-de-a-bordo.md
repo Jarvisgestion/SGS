@@ -168,6 +168,11 @@ navegador, no de este sistema. En Railway ya viene por HTTPS.
 
 ```bash
 cd app && BASE_URL=http://localhost:3000 npm run smoke      # 67 sobre la API
+
+# Adjuntos sin disco persistente (el modo de los planes gratuitos). Hay que
+# levantar el servidor con ATTACHMENTS_STORAGE=base y un ATTACHMENTS_DIR que no
+# exista: si algo todavía tocara el disco, falla acá y no en producción.
+cd app && BASE_URL=http://localhost:3000 npm run adjuntos-sin-disco   # 7
 # reiniciar el servidor acá (ver más abajo por qué)
 cd web && BASE_URL=http://localhost:3000 node scripts/ui-check.mjs       # 50 con navegador real
 cd web && BASE_URL=http://localhost:3000 node scripts/app-instalada.mjs  # 13 como app instalada
@@ -201,7 +206,28 @@ blanco.
 
 Las dos necesitan Playwright instalado.
 
-## 8. Lo que todavía no está
+## 8. Dónde se guardan los escaneos
+
+El escaneo del formulario firmado puede guardarse de dos maneras, según
+`ATTACHMENTS_STORAGE`:
+
+| Valor | Dónde va el archivo | Cuándo se usa |
+|---|---|---|
+| `disco` (por omisión) | En el sistema de archivos, bajo `ATTACHMENTS_DIR` | Cuando hay un disco persistente montado |
+| `base` | Dentro de la base, en `attachments.content` | Cuando no lo hay |
+
+El segundo modo no es una preferencia: los planes gratuitos de los proveedores
+administrados no dan disco persistente, y borran el sistema de archivos del
+servicio en cada reinicio, redespliegue y siesta por falta de uso. En Render,
+eso es cada 15 minutos sin tráfico. Con el archivo en disco, el escaneo
+desaparecería en minutos y `v_record_backing` seguiría diciendo `con_respaldo`:
+un registro aprobable sin evidencia, que es justamente lo que el esquema está
+hecho para impedir.
+
+En los dos modos se guarda el `storage_key` y el SHA-256, así que se puede mudar
+de un almacén al otro sin reescribir las filas.
+
+## 9. Lo que todavía no está
 
 Para que no se confunda lo construido con lo decidido:
 

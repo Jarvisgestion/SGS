@@ -1,0 +1,71 @@
+# Despliegue en Render (plan gratuito), para probar sin pagar.
+#
+# Render llama "Blueprint" a este archivo: con él, en vez de crear el servicio y
+# la base a mano y cargar diez variables una por una, se crea todo junto. Ver
+# docs/09-despliegue-render.md para el paso a paso.
+#
+# Lo único que Render pregunta al crearlo es DEMO_PASSWORD. El resto lo resuelve
+# solo: la contraseña de la base y la firma de sesiones se generan al azar.
+
+services:
+  - type: web
+    name: sgs
+    runtime: docker            # Construye la imagen con el Dockerfile de la raíz
+    plan: free
+    region: virginia           # Igual que la base: así se hablan por la red privada
+    autoDeployTrigger: commit  # Cada push a la rama redespliega
+
+    # La rama importa y por eso está escrita. La rama por omisión del
+    # repositorio sólo tiene los documentos de relevamiento, sin código: si
+    # Render desplegara esa, el despliegue fallaría sin motivo aparente.
+    branch: claude/model-testing-successful-z4a1u6
+
+    envVars:
+      # La URL interna de la base. Al ir por la red privada no sale a internet,
+      # que en el plan gratuito además cuenta como tráfico propio del servicio.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sgs-db
+          property: connectionString
+
+      # Firma las sesiones. La aplicación no arranca sin esto.
+      - key: SESSION_SECRET
+        generateValue: true
+
+      # La aplicación NO se conecta como dueña de las tablas: el dueño saltea Row
+      # Level Security y el aislamiento entre empresas dejaría de existir. El
+      # arranque usa la credencial del dueño sólo para migrar y crear este rol
+      # acotado, y después se conecta con él.
+      - key: APP_DB_USER
+        value: sgs_web
+      - key: APP_DB_PASSWORD
+        generateValue: true
+
+      # El contenido de los adjuntos va DENTRO de la base, no al disco.
+      #
+      # No es una preferencia: el plan gratuito de Render no tiene disco
+      # persistente, y su propia documentación dice que el sistema de archivos se
+      # borra cada vez que el servicio se redespliega, se reinicia o se duerme
+      # —y se duerme a los 15 minutos sin tráfico—. Con el adjunto en disco, el
+      # escaneo del formulario firmado desaparecería en minutos mientras la base
+      # seguiría diciendo que el registro tiene respaldo.
+      - key: ATTACHMENTS_STORAGE
+        value: base
+
+      # Acota la carga al piloto: PE-01 es la numeración del catálogo de
+      # referencia y P02 la de Pesantar, que numera distinto el mismo
+      # procedimiento. Sin esto no aparece el zafarrancho.
+      - key: PILOT_PROCEDURES
+        value: PE-01,P02
+
+      # Render la pide una vez, al crear el Blueprint. Es la contraseña de las
+      # cuentas de prueba (capitan@pesantar.local y pd@pesantar.local).
+      - key: DEMO_PASSWORD
+        sync: false
+
+databases:
+  - name: sgs-db
+    plan: free
+    region: virginia
+    databaseName: sgs
+    postgresMajorVersion: '16'   # La versión contra la que se probaron las migraciones

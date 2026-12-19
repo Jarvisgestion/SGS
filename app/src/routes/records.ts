@@ -85,7 +85,7 @@ recordsRouter.get('/records/:id', wrap(async (req, res) => {
     const { rows: attachments } = await tx.query(
       `SELECT a.id, a.kind, a.file_name, a.mime_type, a.byte_size, a.uploaded_at,
               a.checksum_sha256, u.full_name AS uploaded_by_name,
-              (a.storage_key IS NOT NULL) AS descargable
+              (a.storage_key IS NOT NULL OR a.content IS NOT NULL) AS descargable
          FROM attachments a LEFT JOIN users u ON u.id = a.uploaded_by
         WHERE a.record_instance_id = $1 ORDER BY a.uploaded_at`,
       [req.params.id],
@@ -381,18 +381,20 @@ recordsRouter.post(
         const { rows } = await tx.query(
           `INSERT INTO attachments (company_id, record_instance_id, storage_key, file_name,
                                     file_type, mime_type, byte_size, checksum_sha256,
-                                    kind, uploaded_by)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+                                    kind, uploaded_by, content)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
            RETURNING id, kind, file_name, byte_size, uploaded_at, checksum_sha256`,
           [u.companyId, req.params.id, archivo.storageKey, fileName, archivo.fileType,
-           archivo.mimeType, archivo.byteSize, archivo.checksum, kind, u.id],
+           archivo.mimeType, archivo.byteSize, archivo.checksum, kind, u.id,
+           storage.enBase ? req.body : null],
         );
         return rows[0];
       });
       res.status(201).json(fila);
     } catch (err) {
       // Si la base rechaza la fila (registro aprobado, registro de otra empresa),
-      // el archivo en disco quedaría huérfano.
+      // el archivo en disco quedaría huérfano. En modo 'base' no hay nada que
+      // borrar: el contenido iba en la misma fila que se rechazó.
       await storage.borrar(archivo.storageKey).catch(() => undefined);
       throw err;
     }
@@ -405,7 +407,7 @@ recordsRouter.get('/records/:id/attachments', wrap(async (req, res) => {
     const { rows } = await tx.query(
       `SELECT a.id, a.kind, a.file_name, a.mime_type, a.byte_size, a.uploaded_at,
               a.checksum_sha256, u.full_name AS uploaded_by_name,
-              (a.storage_key IS NOT NULL) AS descargable
+              (a.storage_key IS NOT NULL OR a.content IS NOT NULL) AS descargable
          FROM attachments a LEFT JOIN users u ON u.id = a.uploaded_by
         WHERE a.record_instance_id = $1 ORDER BY a.uploaded_at`,
       [req.params.id],
@@ -420,17 +422,20 @@ recordsRouter.get('/attachments/:id', wrap(async (req, res) => {
   // La consulta no filtra por empresa: RLS ya impide ver el adjunto de otra.
   const fila = await withTenant(u.companyId, u.id, async (tx) => {
     const { rows } = await tx.query(
-      `SELECT storage_key, file_name, mime_type, file_type FROM attachments WHERE id = $1`,
+      `SELECT storage_key, content, file_name, mime_type, file_type
+         FROM attachments WHERE id = $1`,
       [req.params.id],
     );
     return rows[0];
   });
   if (!fila) throw new HttpError(404, 'Adjunto inexistente');
-  if (!fila.storage_key) {
+  if (!fila.storage_key && !fila.content) {
     throw new HttpError(404, 'Este adjunto es de demostración y no tiene archivo asociado');
   }
 
-  const contenido = await storage.leer(fila.storage_key);
+  // El contenido guardado en la base manda sobre el disco: si la fila lo trae,
+  // ese es el archivo, haya o no algo escrito bajo storage_key.
+  const contenido: Buffer = fila.content ?? (await storage.leer(fila.storage_key));
   res.setHeader('content-type', fila.mime_type ?? 'application/octet-stream');
   res.setHeader('x-content-type-options', 'nosniff');
   // El nombre lo eligió quien subió el archivo: se limpia antes de devolverlo en

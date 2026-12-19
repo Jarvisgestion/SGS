@@ -29,6 +29,20 @@ export const config = {
   sessionSecret: process.env.SESSION_SECRET ?? 'desarrollo-inseguro',
   sessionTtlHours: 12,
   attachmentsDir: process.env.ATTACHMENTS_DIR ?? 'var/attachments',
+  /**
+   * Dónde se guarda el contenido de los adjuntos.
+   *
+   * 'disco' (por omisión): en el sistema de archivos, bajo attachmentsDir. Es lo
+   * correcto cuando hay un disco persistente montado.
+   *
+   * 'base': dentro de la base, en attachments.content. Hace falta en los planes
+   * gratuitos que no ofrecen disco persistente: ahí el sistema de archivos se
+   * borra en cada reinicio, redespliegue o siesta por falta de uso, y el
+   * formulario firmado —que es la evidencia válida del registro— se perdería sin
+   * que nada lo avise.
+   */
+  attachmentsStorage:
+    process.env.ATTACHMENTS_STORAGE === 'base' ? ('base' as const) : ('disco' as const),
   maxAttachmentBytes: Number(process.env.MAX_ATTACHMENT_BYTES ?? 25 * 1024 * 1024),
   /**
    * Procedimientos habilitados para carga en esta etapa.

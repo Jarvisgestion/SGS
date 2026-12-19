@@ -13,6 +13,7 @@
     "dev": "tsc -p tsconfig.json && node --watch dist/server.js",
     "seed:credenciales": "node dist/scripts/seed-credenciales.js",
     "smoke": "node scripts/smoke.js",
+    "adjuntos-sin-disco": "node scripts/adjuntos-sin-disco.mjs",
     "ui-check": "node scripts/ui-check.mjs"
   },
   "dependencies": {

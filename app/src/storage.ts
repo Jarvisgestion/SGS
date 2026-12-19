@@ -12,8 +12,22 @@ import { HttpError } from './errors.js';
  * se calcula y se guarda el SHA-256: si más adelante hay que demostrar que el
  * archivo exhibido es el mismo que se subió a bordo, el checksum lo prueba.
  *
+ * Tiene dos modos, según config.attachmentsStorage:
+ *
+ * - 'disco': el archivo se escribe bajo attachmentsDir y storage_key es su ruta.
+ * - 'base':  el archivo viaja a attachments.content y acá no se escribe nada.
+ *            Es el modo obligado donde no hay disco persistente.
+ *
+ * En los dos modos se calcula y se guarda el storage_key y el SHA-256: si más
+ * adelante hay que demostrar que el archivo exhibido es el mismo que se subió a
+ * bordo, el checksum lo prueba, y el storage_key permite mudar de un almacén al
+ * otro sin reescribir las filas.
+ *
  * En producción esto va a un almacenamiento de objetos; la interfaz es la misma.
  */
+
+/** true cuando el contenido viaja a la base y no al disco. */
+export const enBase = config.attachmentsStorage === 'base';
 const TIPOS_ACEPTADOS: Record<string, { ext: string; fileType: 'pdf' | 'image' }> = {
   'application/pdf': { ext: 'pdf', fileType: 'pdf' },
   'image/jpeg': { ext: 'jpg', fileType: 'image' },
@@ -55,8 +69,10 @@ export async function guardar(buffer: Buffer, mimeType: string): Promise<Archivo
   const storageKey = path.join(String(new Date().getFullYear()), nombre.slice(0, 2), nombre);
   const destino = path.join(config.attachmentsDir, storageKey);
 
-  await fs.mkdir(path.dirname(destino), { recursive: true });
-  await fs.writeFile(destino, buffer, { flag: 'wx' });
+  if (!enBase) {
+    await fs.mkdir(path.dirname(destino), { recursive: true });
+    await fs.writeFile(destino, buffer, { flag: 'wx' });
+  }
 
   return { storageKey, checksum, byteSize: buffer.length, fileType, mimeType };
 }
@@ -80,5 +96,6 @@ export async function leer(storageKey: string): Promise<Buffer> {
 }
 
 export async function borrar(storageKey: string): Promise<void> {
+  if (enBase) return; // no hay archivo: el contenido se va con la fila
   await fs.rm(rutaSegura(storageKey), { force: true });
 }

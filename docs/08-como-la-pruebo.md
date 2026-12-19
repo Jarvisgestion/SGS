@@ -7,55 +7,37 @@ secuencia de lo que hay que hacer.
 ## Lo primero: hoy no hay dirección web para abrir
 
 La app está terminada y probada acá, pero **vive en el repositorio, no en
-internet**. Para abrirla desde tu compu tiene que estar publicada en algún lado,
-y eso es Railway (o cualquier servidor equivalente). Yo no tengo acceso a tu
-cuenta de Railway: eso lo tenés que apretar vos, o decirme que te arme las
-instrucciones más masticadas todavía.
+internet**. Para abrirla desde tu compu tiene que estar publicada en algún lado.
+Yo no tengo acceso a ninguna cuenta tuya: ese paso lo tenés que apretar vos.
 
-Hay dos situaciones:
+**Para probar sin pagar, es Render.** El repositorio ya trae todo preparado y el
+paso a paso está en **`docs/09-despliegue-render.md`**. En resumen: entrar a
+Render con la cuenta de GitHub, New → Blueprint, elegir el repositorio y la rama
+`claude/model-testing-successful-z4a1u6`, poner una contraseña de prueba y
+esperar. Render crea el servicio y la base de datos solo.
 
-- **Si ya tenés un proyecto de SGS en Railway**: hay que apuntarlo a la rama
-  nueva y redesplegar. Son dos campos.
-- **Si no lo tenés**: hay que crearlo una vez. Es un rato, pero después no se
-  toca más.
-
-## Si el proyecto ya existe
-
-1. Entrar a Railway → el proyecto de SGS → el servicio de la aplicación.
-2. En **Settings → Source**, poner la rama
-   `claude/model-testing-successful-z4a1u6`.
-   Esto es lo importante: las ramas anteriores sirven el cliente viejo, que **no
-   se instala ni funciona sin internet**. Es la diferencia entre probar lo nuevo
-   y probar lo de antes sin darte cuenta.
-3. En **Variables**, revisar que estén estas dos, y agregarlas si no están:
-   - `PILOT_PROCEDURES` = `PE-01,P02` — sin esto no aparece el zafarrancho de
-     Pesantar.
-   - `DEMO_PASSWORD` = la contraseña que quieras usar para entrar.
-4. **Redeploy**.
-
-## Si hay que crearlo de cero
-
-Está todo en `docs/06-despliegue-railway.md`, paso por paso y con la tabla de
-variables. Resumido: un proyecto con dos servicios (PostgreSQL y la aplicación
-desde GitHub), rama `claude/model-testing-successful-z4a1u6`, y las variables de
-esa tabla. El `Dockerfile` hace el resto solo.
+Si en algún momento volvés a Railway, está `docs/06-despliegue-railway.md`.
 
 ## Cómo sabés que desplegó bien
 
-En el log de Railway, al arrancar, tiene que decir:
+En el log del servicio, al arrancar, tiene que decir:
 
 ```
 Interfaz: web/out (Next)
 ```
 
 Si dice `app/public (prototipo)`, se desplegó la interfaz vieja: la rama quedó
-mal apuntada. Avisame y lo miramos.
+mal elegida. Avisame y lo miramos.
 
 ## Y recién ahí, la prueba en la compu
 
 Con la dirección en la mano, en la compu con Windows 11:
 
 1. **Abrir Chrome** e ir a la dirección.
+
+   En el plan gratuito de Render, si hace rato que nadie la usa, la primera
+   carga tarda **cerca de un minuto**: la página queda girando y parece colgada.
+   No está colgada. Pasa sólo la primera vez.
 2. Entrar con `capitan@pesantar.local` y la contraseña (`DEMO_PASSWORD`).
 3. Tiene que aparecer **"Registro de Zafarrancho"**. Si no aparece, falta
    `PILOT_PROCEDURES`.
@@ -79,7 +61,9 @@ El punto 6 es la prueba de verdad. Tiene que abrir igual, con el cartel naranja
   columna "Firma" en blanco para firmar a mano.
 - Marcarlo como terminado. Va a quedar como **"pendiente de subir"**.
 - **Volver a conectar el wifi** y esperar. Solo, sin tocar nada, tiene que pasar
-  a "Subido".
+  a "Subido". Con Render gratis puede tardar un par de minutos: si el servidor
+  estaba dormido, el primer intento lo despierta y el siguiente entra. No se
+  pierde nada.
 
 Si los seis puntos andan, la app sirve a bordo.
 
@@ -98,6 +82,9 @@ que ver vos:
 ## Qué me contás después
 
 - La dirección que quedó publicada, para que yo pueda verificar desde acá.
+- **La fecha en que creaste la base de datos.** La base gratuita de Render vence
+  a los 30 días y después Render la borra con todo adentro. Para probar está
+  bien; sólo hay que saberlo.
 - Si algo de los seis puntos falló, en cuál y qué decía la pantalla.
 - Y una que quedó pendiente desde el principio: **¿el barco tiene escáner, o van
   a sacarle foto con el celular al formulario firmado?** Si es con el celular,
